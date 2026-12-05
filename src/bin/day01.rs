@@ -7,14 +7,25 @@ fn main() {
         .map(|l| l.parse::<u32>().unwrap())
         .collect();
     let count_by_number = get_count_by_number(lines);
-    let top_numbers = get_top_numbers_by_count(count_by_number, 3);
+    let top_numbers = get_top_numbers_by_count(&count_by_number, 3, false);
     let product = top_numbers.iter().copied().reduce(|a, b| a * b).unwrap();
     println!("Product of top three is {}", product);
+
+    let bottom_numbers = get_top_numbers_by_count(&count_by_number, 3, true);
+    let bottom_product = bottom_numbers.iter().copied().reduce(|a, b| a * b).unwrap();
+    println!("Product of bottom three is {}", bottom_product);
 }
 
-fn get_top_numbers_by_count(count_by_number: HashMap<u32, u32>, x: usize) -> Vec<u32> {
+fn get_top_numbers_by_count(
+    count_by_number: &HashMap<u32, u32>,
+    x: usize,
+    reverse: bool,
+) -> Vec<u32> {
     let mut sorted: Vec<(&u32, &u32)> = count_by_number.iter().collect();
-    sorted.sort_by(|a, b| b.1.cmp(a.1));
+    sorted.sort_by(|a, b| {
+        let comp = b.1.cmp(a.1);
+        if reverse { comp.reverse() } else { comp }
+    });
     sorted[0..x].iter().map(|val| *val.0).collect()
 }
 
