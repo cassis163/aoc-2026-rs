@@ -1,6 +1,7 @@
 use std::fs::read_to_string;
 
 const WAYPOINTS_PATTERN: &'static str = "roygbv";
+const REARRANGE_ORDER: &'static str = "rvbgyo";
 
 fn main() {
     let program: Vec<char> = read_to_string("fixtures/day02/input.txt")
@@ -10,10 +11,27 @@ fn main() {
         .collect();
     let mut index = 0;
     let mut distance = 0;
-    for instruction in program {
-        distance += run_instruction(&mut index, instruction).unwrap();
+    for instruction in &program {
+        distance += run_instruction(&mut index, *instruction).unwrap();
     }
     println!("Robot travelled distance of {}", distance);
+
+    let mut r_index = 0;
+    let mut r_distance = 0;
+    let r_program = rearrange_program(&program);
+    for instruction in &r_program {
+        r_distance += run_instruction(&mut r_index, *instruction).unwrap();
+    }
+    println!("Robot travelled maximized distance of {}", r_distance);
+}
+
+fn rearrange_program(program: &Vec<char>) -> Vec<char> {
+    let mut rearranged: Vec<char> = vec![];
+    for c in REARRANGE_ORDER.chars() {
+        let amount = program.iter().filter(|x| **x == c).count();
+        rearranged.append(&mut vec![c].repeat(amount));
+    }
+    rearranged
 }
 
 fn run_instruction(index: &mut usize, instruction: char) -> Result<u32, &str> {
@@ -29,8 +47,6 @@ fn run_instruction(index: &mut usize, instruction: char) -> Result<u32, &str> {
             return Ok(distance);
         }
     }
-
-    println!("idx {}, char {}", index, instruction);
 
     Err("Destination does not exist")
 }
@@ -49,5 +65,12 @@ mod tests {
     fn test_run_instruction_repeat() {
         let distance = run_instruction(&mut 4, 'r').unwrap();
         assert_eq!(distance, 2);
+    }
+
+    #[test]
+    fn test_rearrange_program() {
+        let program = vec!['r', 'b', 'r', 'g'];
+        let r_program = rearrange_program(&program);
+        assert_eq!(r_program, vec!['r', 'r', 'b', 'g']);
     }
 }
