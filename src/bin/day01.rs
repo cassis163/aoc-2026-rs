@@ -56,7 +56,7 @@ mod tests {
         map.insert(50, 1);
         map.insert(78, 2);
         map.insert(90, 3);
-        let top_numbers = get_top_numbers_by_count(map, 2);
+        let top_numbers = get_top_numbers_by_count(&map, 2, false);
         assert_eq!(top_numbers.len(), 2);
         assert_eq!(top_numbers.get(0).unwrap(), &90);
         assert_eq!(top_numbers.get(1).unwrap(), &78);

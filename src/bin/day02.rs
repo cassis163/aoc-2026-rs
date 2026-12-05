@@ -1,28 +1,53 @@
 use std::fs::read_to_string;
 
+const WAYPOINTS_PATTERN: &'static str = "roygbv";
+
 fn main() {
-    let ranges: Vec<String> = read_to_string("fixtures/day02/example.txt")
+    let program: Vec<char> = read_to_string("fixtures/day02/input.txt")
         .expect("file to be present")
-        .split(",")
-        .map(String::from)
+        .chars()
+        .filter(|c| !c.is_whitespace())
         .collect();
-
-    let invalid_ids = get_invalid_ids(ranges);
-    let sum: i32 = invalid_ids.iter().sum();
-    println!("Sum of invalid IDs is {}", sum)
-}
-
-fn get_invalid_ids(ranges: Vec<String>) -> Vec<i32> {
-    let mut invalid_ids: Vec<i32> = vec![];
-    for range in ranges {
-        let (left, right) = range.split_once("-").expect("range to be properly formatted");
-        let start = left.parse::<i32>().expect("numerical string");
-        let end = right.parse::<i32>().expect("numerical string");
-
+    let mut index = 0;
+    let mut distance = 0;
+    for instruction in program {
+        distance += run_instruction(&mut index, instruction).unwrap();
     }
-    invalid_ids
+    println!("Robot travelled distance of {}", distance);
 }
 
-fn is_invalid_id(id: i32) -> bool {
-    true
+fn run_instruction(index: &mut usize, instruction: char) -> Result<u32, &str> {
+    let mut distance = 0;
+    for _ in 0..WAYPOINTS_PATTERN.len() {
+        *index += 1;
+        if *index >= WAYPOINTS_PATTERN.len() {
+            *index = 0;
+        };
+        distance += 1;
+        let color = WAYPOINTS_PATTERN.chars().nth(*index).unwrap();
+        if color == instruction {
+            return Ok(distance);
+        }
+    }
+
+    println!("idx {}, char {}", index, instruction);
+
+    Err("Destination does not exist")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_run_instruction_short() {
+        let distance = run_instruction(&mut 0, 'y').unwrap();
+        assert_eq!(distance, 2);
+    }
+
+    #[test]
+    fn test_run_instruction_repeat() {
+        let distance = run_instruction(&mut 4, 'r').unwrap();
+        assert_eq!(distance, 2);
+    }
 }
