@@ -1,11 +1,18 @@
-use std::cmp::min;
-use std::fs::read_to_string;
+use std::{collections::HashSet, fs::read_to_string};
+
+type Point = (i32, i32);
 
 fn main() {
     let input = read_to_string("fixtures/day03/input.txt").expect("file to exist");
-    let grid = get_grid(sanitize_input(input));
-    let squares = count_squares(&grid);
+    let points = get_points(sanitize_input(input));
+    let squares = count_squares(&points, false);
     println!("Amount of squares is {}", squares);
+
+    let with_rotated_squares = count_squares(&points, true);
+    println!(
+        "Amount of squares including rotated ones is {}",
+        with_rotated_squares
+    );
 }
 
 fn sanitize_input(s: String) -> Vec<String> {
@@ -15,39 +22,64 @@ fn sanitize_input(s: String) -> Vec<String> {
         .collect()
 }
 
-fn get_grid(lines: Vec<String>) -> Vec<Vec<char>> {
-    lines.iter().map(|l| l.chars().collect()).collect()
-}
-
-fn count_squares(grid: &Vec<Vec<char>>) -> u32 {
-    let mut squares = 0;
-    let max_y = grid.len() - 1;
-    for y in 0..max_y {
-        let row = &grid[y];
-        let max_x = row.len() - 1;
-        for x in 0..max_x {
-            let cell = &row[x];
-            if *cell != '#' {
-                continue;
-            }
-
-            let max_square_size = min(grid.len() - x, row.len() - y);
-            for s in 1..max_square_size {
-                let empty_row = &vec![];
-                let tr_cell = row.get(x + s).unwrap_or(&'.');
-                let bl_cell = grid.get(y + s).unwrap_or(empty_row).get(x).unwrap_or(&'.');
-                let br_cell = grid
-                    .get(y + s)
-                    .unwrap_or(empty_row)
-                    .get(x + s)
-                    .unwrap_or(&'.');
-                if *tr_cell == '#' && *bl_cell == '#' && *br_cell == '#' {
-                    squares += 1;
-                }
+fn get_points(lines: Vec<String>) -> HashSet<Point> {
+    let grid: Vec<Vec<char>> = lines.iter().map(|l| l.chars().collect()).collect();
+    let mut points: HashSet<Point> = HashSet::new();
+    let empty_row = &vec![];
+    for y in 0..grid.len() {
+        let row = grid.get(y).unwrap_or(empty_row);
+        for x in 0..row.len() {
+            if row.get(x).filter(|v| **v == '#').is_some() {
+                let vx = i32::try_from(x).expect("Value does not fit in i32");
+                let vy = i32::try_from(y).expect("Value does not fit in i32");
+                points.insert((vx, vy));
             }
         }
     }
-    squares
+    points
+}
+
+fn count_squares(points: &HashSet<Point>, count_rotated: bool) -> u32 {
+    let mut squares: HashSet<[Point; 4]> = HashSet::new();
+    for a in points {
+        for b in points {
+            if *a == *b {
+                continue;
+            }
+
+            let dx = b.0 - a.0;
+            let dy = b.1 - a.1;
+
+            if dx.abs() > 0 && dy.abs() > 0 && !count_rotated {
+                continue;
+            }
+
+            // E -- F
+            // |    |
+            // A -- B
+            // |    |
+            // C -- D
+
+            let e = (a.0 - dy, a.1 + dx);
+            let f = (b.0 - dy, b.1 + dx);
+
+            if points.contains(&e) && points.contains(&f) {
+                let mut square = [*a, *b, e, f];
+                square.sort();
+                squares.insert(square);
+            }
+
+            let c = (a.0 + dy, a.1 - dx);
+            let d = (b.0 + dy, b.1 - dx);
+
+            if points.contains(&c) && points.contains(&d) {
+                let mut square = [*a, *b, c, d];
+                square.sort();
+                squares.insert(square);
+            }
+        }
+    }
+    squares.iter().count() as u32
 }
 
 #[cfg(test)]
@@ -55,8 +87,13 @@ mod tests {
     use super::*;
 
     fn assert_square_count(fixture: &str, expected: u32) {
-        let grid = get_grid(sanitize_input(String::from(fixture)));
-        assert_eq!(count_squares(&grid), expected);
+        let points = get_points(sanitize_input(String::from(fixture)));
+        assert_eq!(count_squares(&points, false), expected);
+    }
+
+    fn assert_square_count_with_rotated(fixture: &str, expected: u32) {
+        let points = get_points(sanitize_input(String::from(fixture)));
+        assert_eq!(count_squares(&points, true), expected);
     }
 
     #[test]
@@ -141,6 +178,36 @@ mod tests {
 #..#
                 ",
             2,
+        );
+    }
+
+    #[test]
+    fn test_count_squares_fixture_rotated_dense() {
+        assert_square_count_with_rotated(
+            "
+#######
+#######
+#######
+#######
+#######
+#######
+#######
+            ",
+            196,
+        );
+    }
+
+    #[test]
+    fn test_count_squares_fixture_rotated_messy() {
+        assert_square_count_with_rotated(
+            "
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
+            ",
+            5,
         );
     }
 }
