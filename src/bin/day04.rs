@@ -11,11 +11,12 @@ fn main() {
     let instructions: u32 = barcodes.iter().map(|b| get_instructions(b)).sum();
     println!("Total number of required instructions is {}", instructions);
 
-    // Strategy: Treat ? as its own character!
-    //
-    // Try pattern repetitions.
-    // Pattern holds if repeats and if ? characters have at most 1 collision
-    // .. with normal character.
+    let big_barcode = barcodes.join("");
+    let big_instructions = get_instructions(big_barcode.as_str());
+    println!(
+        "Total number of required instructions for big barcode is {}",
+        big_instructions
+    );
 }
 
 fn get_instructions(barcode: &str) -> u32 {
