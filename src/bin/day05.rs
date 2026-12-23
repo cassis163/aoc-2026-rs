@@ -16,11 +16,7 @@ fn main() {
     let button_presses = serialize(&input);
 
     let mut numbers: HashSet<u32> = HashSet::new();
-    let initial_presses: Vec<&ButtonPress> = button_presses
-        .iter()
-        .filter(|press| matches!(press, ButtonPress::Value(_) | ButtonPress::None))
-        .collect();
-    for a in initial_presses {
+    for a in &button_presses {
         for b in &button_presses {
             for c in &button_presses {
                 let mut number = 0;
