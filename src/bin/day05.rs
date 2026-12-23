@@ -15,24 +15,43 @@ fn main() {
     let input = read_to_string("fixtures/day05/input.txt").expect("file to exist");
     let button_presses = serialize(&input);
 
-    let mut numbers: HashSet<u32> = HashSet::new();
-    for a in &button_presses {
-        for b in &button_presses {
-            for c in &button_presses {
-                let mut number = 0;
-                for x in [a, b, c] {
-                    number = press_button(number, *x);
-                }
-                numbers.insert(number);
-            }
-        }
-    }
-
-    let sum: u32 = numbers.iter().sum();
+    let sum = solve(&button_presses, Some(3));
     println!(
         "Sum of all distinct numbers from combinations of three buttons is {}",
         sum
     );
+
+    let all_sum = solve(&button_presses, None);
+    println!(
+        "Sum of all distinct numbers from any combination is {}",
+        all_sum
+    );
+}
+
+fn solve(button_presses: &Vec<ButtonPress>, n: Option<usize>) -> u32 {
+    let mut numbers: HashSet<u32> = HashSet::new();
+
+    fn evaluate(
+        numbers: &mut HashSet<u32>,
+        button_presses: &Vec<ButtonPress>,
+        cursor: u32,
+        depth: usize,
+        max_depth: Option<usize>,
+    ) {
+        if max_depth.is_some() && Some(depth) == max_depth {
+            return;
+        }
+
+        for button in button_presses {
+            let outcome = press_button(cursor, *button);
+            if numbers.insert(outcome) {
+                evaluate(numbers, button_presses, outcome, depth + 1, max_depth);
+            }
+        }
+    }
+
+    evaluate(&mut numbers, button_presses, 0, 0, n);
+    numbers.iter().sum()
 }
 
 fn serialize(input: &str) -> Vec<ButtonPress> {
@@ -45,7 +64,7 @@ fn serialize(input: &str) -> Vec<ButtonPress> {
 }
 
 fn press_button(state: u32, button_press: ButtonPress) -> u32 {
-    match button_press {
+    let outcome = match button_press {
         ButtonPress::Value(a) => match state {
             0 => a,
             _ => format!("{}{}", state.to_string(), a)
@@ -74,6 +93,10 @@ fn press_button(state: u32, button_press: ButtonPress) -> u32 {
             .parse::<u32>()
             .unwrap(),
         ButtonPress::None => state,
+    };
+    match outcome.checked_ilog10().unwrap_or(0) + 1 > 4 {
+        true => state,
+        false => outcome,
     }
 }
 
@@ -233,5 +256,11 @@ mod tests {
     fn test_press_button_multiply() {
         let press = press_button(10, ButtonPress::Multiplication(2));
         assert_eq!(press, 20);
+    }
+
+    #[test]
+    fn test_press_button_multiply_more_than_four_digits() {
+        let press = press_button(8192, ButtonPress::Multiplication(2));
+        assert_eq!(press, 8192);
     }
 }
