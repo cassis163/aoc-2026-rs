@@ -16,11 +16,11 @@ fn main() {
     let button_presses = serialize(&input);
 
     let mut numbers: HashSet<u32> = HashSet::new();
-    for a in &button_presses {
-        if !matches!(a, ButtonPress::Value(_)) {
-            continue;
-        }
-
+    let initial_presses: Vec<&ButtonPress> = button_presses
+        .iter()
+        .filter(|press| matches!(press, ButtonPress::Value(_) | ButtonPress::None))
+        .collect();
+    for a in initial_presses {
         for b in &button_presses {
             for c in &button_presses {
                 let mut number = 0;
@@ -33,7 +33,10 @@ fn main() {
     }
 
     let sum: u32 = numbers.iter().sum();
-    println!("Sum of all combinations of three buttons is {}", sum);
+    println!(
+        "Sum of all distinct numbers from combinations of three buttons is {}",
+        sum
+    );
 }
 
 fn serialize(input: &str) -> Vec<ButtonPress> {
@@ -59,13 +62,7 @@ fn press_button(state: u32, button_press: ButtonPress) -> u32 {
             let replaced: String = state
                 .to_string()
                 .chars()
-                .map(|c| {
-                    if c == a {
-                        b
-                    } else {
-                        c
-                    }
-                })
+                .map(|c| if c == a { b } else { c })
                 .filter(|c| !c.is_whitespace())
                 .collect();
             replaced
@@ -76,13 +73,7 @@ fn press_button(state: u32, button_press: ButtonPress) -> u32 {
         ButtonPress::Backspace => state
             .to_string()
             .strip_suffix(|c: char| c.is_ascii_digit())
-            .map(|v| {
-                if v.is_empty() {
-                    "0"
-                } else {
-                    v
-                }
-            })
+            .map(|v| if v.is_empty() { "0" } else { v })
             .unwrap()
             .parse::<u32>()
             .unwrap(),
@@ -178,14 +169,26 @@ mod tests {
 
     #[test]
     fn test_press_button_backspace() {
-        let press = press_button(22, ButtonPress::Backspace);
-        assert_eq!(press, 2);
+        let press = press_button(52, ButtonPress::Backspace);
+        assert_eq!(press, 5);
+    }
+
+    #[test]
+    fn test_press_button_backspace_single_digit() {
+        let press = press_button(5, ButtonPress::Backspace);
+        assert_eq!(press, 0);
+    }
+
+    #[test]
+    fn test_press_button_backspace_none() {
+        let press = press_button(0, ButtonPress::Backspace);
+        assert_eq!(press, 0);
     }
 
     #[test]
     fn test_press_button_octal() {
-        let press: u32 = press_button(123, ButtonPress::Octal);
-        assert_eq!(press, 173);
+        let press: u32 = press_button(press_button(123, ButtonPress::Octal), ButtonPress::Octal);
+        assert_eq!(press, 255);
     }
 
     #[test]
@@ -207,9 +210,27 @@ mod tests {
     }
 
     #[test]
+    fn test_press_button_replace_none() {
+        let press = press_button(123, ButtonPress::Replace('5', '5'));
+        assert_eq!(press, 123);
+    }
+
+    #[test]
+    fn test_press_button_replace_zero() {
+        let press = press_button(0, ButtonPress::Replace('0', '9'));
+        assert_eq!(press, 9);
+    }
+
+    #[test]
     fn test_press_button_division() {
         let press = press_button(10, ButtonPress::Division(2));
         assert_eq!(press, 5);
+    }
+
+    #[test]
+    fn test_press_button_division_floor() {
+        let press = press_button(9, ButtonPress::Division(2));
+        assert_eq!(press, 4);
     }
 
     #[test]
