@@ -1,51 +1,54 @@
-use std::fs::read_to_string;
+use std::{collections::HashSet, fs::read_to_string};
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Debug, Clone, Copy)]
 enum ButtonPress {
     Value(u32),
     Multiplication(u32),
     Division(u32),
-    Replace(u32, u32),
+    Replace(char, char),
     Octal,
     Backspace,
+    None,
 }
 
 fn main() {
-    let input = read_to_string("fixtures/day05/example.txt").expect("file to exist");
+    let input = read_to_string("fixtures/day05/input.txt").expect("file to exist");
     let button_presses = serialize(&input);
 
-    let mut sum = 0;
+    let mut numbers: HashSet<u32> = HashSet::new();
     for a in &button_presses {
-        for b in &button_presses {
-            if b == a {
-                continue;
-            }
-            for c in &button_presses {
-                if c == a || c == b {
-                    continue;
-                }
+        if !matches!(a, ButtonPress::Value(_)) {
+            continue;
+        }
 
+        for b in &button_presses {
+            for c in &button_presses {
+                let mut number = 0;
                 for x in [a, b, c] {
-                    sum += press_button(sum, x);
+                    number = press_button(number, *x);
                 }
+                numbers.insert(number);
             }
         }
     }
 
-    println!("sum is {}", sum);
+    let sum: u32 = numbers.iter().sum();
+    println!("Sum of all combinations of three buttons is {}", sum);
 }
 
 fn serialize(input: &str) -> Vec<ButtonPress> {
-    input
+    let mut presses: Vec<ButtonPress> = input
         .split_whitespace()
         .map(|s| segment_to_button(s))
-        .collect()
+        .collect();
+    presses.push(ButtonPress::None);
+    presses
 }
 
-fn press_button(state: u32, button_press: &ButtonPress) -> u32 {
+fn press_button(state: u32, button_press: ButtonPress) -> u32 {
     match button_press {
         ButtonPress::Value(a) => match state {
-            0 => *a,
+            0 => a,
             _ => format!("{}{}", state.to_string(), a)
                 .parse::<u32>()
                 .unwrap(),
@@ -57,27 +60,33 @@ fn press_button(state: u32, button_press: &ButtonPress) -> u32 {
                 .to_string()
                 .chars()
                 .map(|c| {
-                    let v = c.to_string().parse::<u32>().expect("digit to be valid int");
-                    if v == *a {
-                        char::from_u32(*b).expect("replacement to be valid int")
+                    if c == a {
+                        b
                     } else {
                         c
                     }
                 })
                 .filter(|c| !c.is_whitespace())
                 .collect();
-            println!("fuck {}", replaced);
             replaced
                 .parse::<u32>()
                 .expect("replacement to be valid int")
         }
-        ButtonPress::Octal => u32::from_str_radix(&state.to_string(), 8).unwrap(),
+        ButtonPress::Octal => format!("{:o}", state).parse::<u32>().unwrap(),
         ButtonPress::Backspace => state
             .to_string()
             .strip_suffix(|c: char| c.is_ascii_digit())
-            .unwrap_or("0")
+            .map(|v| {
+                if v.is_empty() {
+                    "0"
+                } else {
+                    v
+                }
+            })
+            .unwrap()
             .parse::<u32>()
             .unwrap(),
+        ButtonPress::None => state,
     }
 }
 
@@ -113,12 +122,99 @@ fn segment_to_button(segment: &str) -> ButtonPress {
                 .expect("value button to be encapsulated in square brackets");
             let (a, b) = ab
                 .split_once("->")
-                .map(|v| (v.0.parse::<u32>().unwrap(), v.1.parse::<u32>().unwrap()))
+                .map(|v| {
+                    let da = v.0.chars().next().unwrap();
+                    let db = v.1.chars().next().unwrap();
+                    (da, db)
+                })
                 .unwrap();
             ButtonPress::Replace(a, b)
         }
         "[oct]" => ButtonPress::Octal,
         "[bksp]" => ButtonPress::Backspace,
         s => panic!("Button '{}' was not matched", s),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_segment_backspace() {
+        let press = segment_to_button("[bksp]");
+        assert_eq!(press, ButtonPress::Backspace);
+    }
+
+    #[test]
+    fn test_segment_octal() {
+        let press = segment_to_button("[oct]");
+        assert_eq!(press, ButtonPress::Octal);
+    }
+
+    #[test]
+    fn test_segment_value() {
+        let press = segment_to_button("[5]");
+        assert_eq!(press, ButtonPress::Value(5));
+    }
+
+    #[test]
+    fn test_segment_replace() {
+        let press = segment_to_button("[1->2]");
+        assert_eq!(press, ButtonPress::Replace('1', '2'));
+    }
+
+    #[test]
+    fn test_segment_division() {
+        let press = segment_to_button("[/2]");
+        assert_eq!(press, ButtonPress::Division(2));
+    }
+
+    #[test]
+    fn test_segment_multiply() {
+        let press = segment_to_button("[*2]");
+        assert_eq!(press, ButtonPress::Multiplication(2));
+    }
+
+    #[test]
+    fn test_press_button_backspace() {
+        let press = press_button(22, ButtonPress::Backspace);
+        assert_eq!(press, 2);
+    }
+
+    #[test]
+    fn test_press_button_octal() {
+        let press: u32 = press_button(123, ButtonPress::Octal);
+        assert_eq!(press, 173);
+    }
+
+    #[test]
+    fn test_press_button_value() {
+        let press = press_button(50, ButtonPress::Value(5));
+        assert_eq!(press, 505);
+    }
+
+    #[test]
+    fn test_press_button_value_none() {
+        let press = press_button(0, ButtonPress::Value(5));
+        assert_eq!(press, 5);
+    }
+
+    #[test]
+    fn test_press_button_replace() {
+        let press = press_button(123, ButtonPress::Replace('2', '5'));
+        assert_eq!(press, 153);
+    }
+
+    #[test]
+    fn test_press_button_division() {
+        let press = press_button(10, ButtonPress::Division(2));
+        assert_eq!(press, 5);
+    }
+
+    #[test]
+    fn test_press_button_multiply() {
+        let press = press_button(10, ButtonPress::Multiplication(2));
+        assert_eq!(press, 20);
     }
 }
